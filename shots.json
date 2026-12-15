@@ -1,0 +1,6 @@
+[
+  { "name": "01-cover.jpg", "query": "?shot=cover&seed=1" },
+  { "name": "02-seaside-hint.jpg", "query": "?shot=dest&seed=1" },
+  { "name": "03-night-market.jpg", "query": "?shot=market&seed=1" },
+  { "name": "04-scene-solved.jpg", "query": "?shot=complete&seed=1" }
+]

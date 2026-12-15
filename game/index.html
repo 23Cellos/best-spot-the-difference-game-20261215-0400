@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Look — Spot the Difference</title>
+<style>
+  :root {
+    --ink: #2b2135;
+    --cream: #fff6e9;
+    --coral: #ff5d73;
+    --teal: #2ec4b6;
+    --gold: #ffc94d;
+    --plum: #241a38;
+    --panel: #fff6e9;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    color: var(--cream);
+    background:
+      radial-gradient(1100px 520px at 18% -10%, #57407d 0%, transparent 60%),
+      radial-gradient(900px 480px at 88% 0%, #31456e 0%, transparent 55%),
+      linear-gradient(160deg, #241a38 0%, #2e2148 55%, #1c162e 100%);
+    padding: 12px 16px 14px;
+  }
+  #status {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  button {
+    font-family: inherit; cursor: pointer; border: none;
+  }
+  button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  /* ---------- Top bar ---------- */
+  #topbar {
+    max-width: 1240px; margin: 0 auto 10px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  #brand {
+    display: flex; align-items: center; gap: 10px;
+  }
+  #brandMark {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #ffffff 0%, var(--gold) 45%, #e89b3c 100%);
+    border: 3px solid var(--ink);
+    box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+    display: grid; place-items: center;
+    font-size: 21px; line-height: 1;
+  }
+  #brandTitle {
+    font-size: 27px; font-weight: 800; letter-spacing: 3px; line-height: 1;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.4);
+  }
+  #brandTitle .accent { color: var(--coral); }
+  #brandSub { font-size: 12px; letter-spacing: 2.2px; opacity: 0.85; margin-top: 3px; font-weight: 700; }
+  #sceneHeading { margin-left: auto; text-align: right; }
+  #sceneName { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }
+  #sceneBlurb { font-size: 12.5px; opacity: 0.82; margin-top: 2px; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    max-width: 1240px; margin: 0 auto 10px;
+    display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap;
+  }
+  .pill {
+    background: rgba(255,246,233,0.1);
+    border: 2px solid rgba(255,246,233,0.28);
+    border-radius: 14px;
+    padding: 6px 14px 7px;
+    display: flex; flex-direction: column; justify-content: center;
+    min-width: 92px;
+  }
+  .pill .label { font-size: 10.5px; font-weight: 800; letter-spacing: 2px; opacity: 0.8; }
+  .pill .value { font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  #remainingPill {
+    background: linear-gradient(180deg, #ff7086, #f04a64);
+    border-color: #ffd3da;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.45);
+    min-width: 128px;
+  }
+  #remainingCount { font-size: 30px; }
+  #timerPill { flex: 1 1 200px; min-width: 170px; }
+  #timerRow { display: flex; align-items: baseline; gap: 8px; }
+  #timerBar {
+    height: 9px; border-radius: 6px; margin-top: 4px;
+    background: rgba(0,0,0,0.4); overflow: hidden;
+  }
+  #timerFill {
+    height: 100%; width: 100%; border-radius: 6px;
+    background: linear-gradient(90deg, var(--teal), var(--gold));
+  }
+  #timerFill.low { background: linear-gradient(90deg, #e5534b, #ff8a5c); }
+  #timerText.low { color: #ff9d9d; }
+  #streakPill.hot { border-color: var(--gold); background: rgba(255,201,77,0.18); }
+  #streakText { color: var(--gold); }
+  #scorePill { min-width: 118px; }
+  #progressPill { flex: 1 1 220px; min-width: 180px; }
+  #progressPips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .pip {
+    width: 20px; height: 14px; border-radius: 7px;
+    background: rgba(255,246,233,0.16);
+    border: 1.5px solid rgba(255,246,233,0.4);
+  }
+  .pip.filled { background: var(--coral); border-color: #ffd3da; }
+  #foundChips {
+    max-width: 1240px; margin: 0 auto 8px; min-height: 24px;
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  }
+  .chip {
+    font-size: 12px; font-weight: 700;
+    background: rgba(46,196,182,0.22); border: 1.5px solid rgba(46,196,182,0.65);
+    color: #c9f5ef; border-radius: 999px; padding: 2px 10px;
+  }
+  .chip::before { content: "\2713  "; color: var(--teal); font-weight: 900; }
+
+  /* ---------- Stage: the two pictures ---------- */
+  #stage {
+    position: relative;
+    max-width: 1240px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  }
+  .panelPicture {
+    margin: 0;
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 8px 8px 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(43,33,53,0.12);
+  }
+  .panelPicture figcaption {
+    display: flex; justify-content: space-between; align-items: baseline;
+    color: var(--ink); font-weight: 800; letter-spacing: 1.6px; font-size: 13px;
+    padding: 1px 4px 7px;
+  }
+  .panelPicture figcaption .sideTag {
+    font-size: 10px; letter-spacing: 1.4px; color: #fff;
+    background: var(--teal); border-radius: 999px; padding: 2px 9px;
+  }
+  .panelPicture.right figcaption .sideTag { background: var(--coral); }
+  .canvasWrap { position: relative; border-radius: 10px; overflow: hidden; }
+  .canvasWrap canvas.scene {
+    display: block; width: 100%; height: auto; cursor: crosshair;
+    border-radius: 8px;
+  }
+  .panelPicture.shake { animation: shakeIt 0.32s linear; }
+  @keyframes shakeIt {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    55% { transform: translateX(5px); }
+    80% { transform: translateX(-3px); }
+  }
+  #lens {
+    position: absolute; width: 168px; height: 168px;
+    border-radius: 50%; pointer-events: none; z-index: 5;
+    border: 4px solid var(--gold);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(43,33,53,0.5);
+    background: #fff6e9;
+  }
+  #lensCanvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+
+  /* ---------- Overlays ---------- */
+  .overlay[hidden], #lens[hidden] { display: none !important; }
+  .overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: grid; place-items: center;
+    background: rgba(24,16,40,0.72);
+    backdrop-filter: blur(2px);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .overlayCard {
+    background: linear-gradient(180deg, #fffaf0, #ffeeda);
+    color: var(--ink);
+    border-radius: 18px;
+    border: 3px solid var(--ink);
+    box-shadow: 0 10px 0 rgba(0,0,0,0.4);
+    padding: 22px 30px 24px;
+    max-width: 640px; width: 100%;
+    text-align: center;
+  }
+  .overlayCard h2 {
+    margin: 0 0 4px; font-size: 34px; letter-spacing: 2px; font-weight: 900;
+  }
+  .overlayCard h2 .accent { color: var(--coral); }
+  .overlayCard .sub { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #6b4a5e; letter-spacing: 0.4px; }
+  .howSteps {
+    display: flex; gap: 10px; margin: 12px 0 14px; text-align: left;
+  }
+  .howStep {
+    flex: 1; background: #fff; border: 2px solid #ead9c2; border-radius: 12px;
+    padding: 9px 11px; font-size: 13px; line-height: 1.35;
+  }
+  .howStep b { display: block; font-size: 12px; letter-spacing: 1.2px; color: #b5533c; margin-bottom: 3px; }
+  #sceneMap { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 4px 0 14px; }
+  .sceneChip {
+    background: #fff; border: 2px solid #d9c3a5; border-radius: 999px;
+    padding: 6px 13px; font-size: 13px; font-weight: 800; color: var(--ink);
+  }
+  .sceneChip:hover { border-color: var(--coral); background: #fff2ec; }
+  .bigButton {
+    background: linear-gradient(180deg, #ff7086, #ef4560);
+    color: #fff; font-size: 18px; font-weight: 900; letter-spacing: 1.2px;
+    border-radius: 999px; padding: 12px 34px;
+    border: 2px solid #ffd3da;
+    box-shadow: 0 5px 0 #a12c44, 0 8px 18px rgba(0,0,0,0.3);
+  }
+  .bigButton:hover { filter: brightness(1.07); }
+  .bigButton:active { transform: translateY(3px); box-shadow: 0 2px 0 #a12c44; }
+  .ghostButton {
+    background: #fff; color: var(--ink); font-size: 15px; font-weight: 800;
+    border-radius: 999px; padding: 10px 22px; border: 2px solid #d9c3a5;
+  }
+  .ghostButton:hover { border-color: var(--teal); }
+  .buttonRow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  #completeStars { font-size: 44px; letter-spacing: 6px; line-height: 1; margin: 2px 0 6px; }
+  #completeStars .starOn { color: #f2b705; text-shadow: 0 2px 0 #b57e04; }
+  #completeStars .starOff { color: #d9cdb4; }
+  #completeBreakdown, #endBreakdown {
+    font-size: 15px; line-height: 1.65; margin: 6px 0 14px; font-weight: 700; color: #4d3a52;
+  }
+  #completeBreakdown b, #endBreakdown b { color: #b5533c; font-variant-numeric: tabular-nums; }
+  #endRank {
+    display: inline-block; margin: 4px 0 8px;
+    background: linear-gradient(180deg, var(--gold), #f2b705); color: var(--ink);
+    font-size: 22px; font-weight: 900; letter-spacing: 1px;
+    border-radius: 999px; padding: 7px 26px; border: 2px solid #b57e04;
+  }
+  .overlaySmall { font-size: 13px; color: #7a5c72; margin-top: 10px; }
+
+  /* ---------- Controls ---------- */
+  #controls {
+    max-width: 1240px; margin: 12px auto 0;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .ctlButton {
+    background: rgba(255,246,233,0.12); color: var(--cream);
+    border: 2px solid rgba(255,246,233,0.35); border-radius: 999px;
+    padding: 9px 18px; font-size: 14px; font-weight: 800; letter-spacing: 0.4px;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .ctlButton:hover { background: rgba(255,246,233,0.22); }
+  .ctlButton:disabled { opacity: 0.45; cursor: default; }
+  .ctlButton.armed { background: var(--gold); color: var(--ink); border-color: #ffe1a0; }
+  .ctlButton .countBadge {
+    background: var(--coral); color: #fff; border-radius: 999px;
+    min-width: 22px; height: 22px; display: grid; place-items: center;
+    font-size: 12px; padding: 0 5px;
+  }
+  #shortcutHints { margin-left: auto; font-size: 12px; opacity: 0.75; letter-spacing: 0.4px; }
+  #shortcutHints b { color: var(--gold); }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed; left: 50%; bottom: 88px; transform: translate(-50%, 16px);
+    background: linear-gradient(180deg, #2ec4b6, #1fa596); color: #fff;
+    font-size: 17px; font-weight: 900; letter-spacing: 0.4px;
+    border-radius: 999px; padding: 10px 24px;
+    border: 2px solid #c9f5ef; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    opacity: 0; pointer-events: none; z-index: 30;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    max-width: 90vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.bad { background: linear-gradient(180deg, #e5534b, #c73e36); border-color: #ffd3ce; }
+
+  @media (max-width: 900px) {
+    #stage { grid-template-columns: 1fr; }
+    #howStepsWrap .howSteps { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<p id="status" role="status" aria-live="polite"></p>
+
+<header id="topbar">
+  <div id="brand">
+    <div id="brandMark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c3.2-5 6.6-7.4 10-7.4S18.8 7 22 12c-3.2 5-6.6 7.4-10 7.4S5.2 17 2 12Z" fill="none" stroke="#2b2135" stroke-width="2.2"/><circle cx="12" cy="12" r="3.6" fill="#2b2135"/></svg></div>
+    <div>
+      <div id="brandTitle">SECOND <span class="accent">LOOK</span></div>
+      <div id="brandSub">THE TWIN-PICTURE DETECTIVE HUNT</div>
+    </div>
+  </div>
+  <div id="sceneHeading">
+    <div id="sceneName">The Reading Room</div>
+    <div id="sceneBlurb">A lamplit library, a sleeping cat and six gentle changes.</div>
+  </div>
+</header>
+
+<section id="hud" aria-label="Hunt status">
+  <div class="pill" id="remainingPill">
+    <span class="label">DIFFERENCES LEFT</span>
+    <span class="value" id="remainingCount">6</span>
+  </div>
+  <div class="pill" id="timerPill">
+    <span class="label">TIME LEFT</span>
+    <div id="timerRow"><span class="value" id="timerText">1:30</span></div>
+    <div id="timerBar"><div id="timerFill"></div></div>
+  </div>
+  <div class="pill" id="scorePill">
+    <span class="label">SCORE</span>
+    <span class="value" id="scoreText">0</span>
+  </div>
+  <div class="pill" id="streakPill">
+    <span class="label">STREAK</span>
+    <span class="value" id="streakText">&#9733; x0</span>
+  </div>
+  <div class="pill" id="progressPill">
+    <span class="label">FOUND SO FAR</span>
+    <div id="progressPips"></div>
+  </div>
+</section>
+
+<div id="foundChips" aria-label="Differences found"></div>
+
+<main id="stage">
+  <figure class="panelPicture" id="panelLeft">
+    <figcaption><span>THE ORIGINAL</span><span class="sideTag">PICTURE A</span></figcaption>
+    <div class="canvasWrap">
+      <canvas class="scene" id="canvasLeft" width="640" height="480"
+        aria-label="Original picture. Click a difference to ring it on both pictures."></canvas>
+    </div>
+  </figure>
+
+  <figure class="panelPicture right" id="panelRight">
+    <figcaption><span>THE TWIN</span><span class="sideTag">PICTURE B — TAMPERED</span></figcaption>
+    <div class="canvasWrap">
+      <canvas class="scene" id="canvasRight" width="640" height="480"
+        aria-label="Twin picture with differences hidden in it. Click a difference to ring it on both pictures."></canvas>
+    </div>
+  </figure>
+
+  <div id="lens" hidden><canvas id="lensCanvas" width="168" height="168"></canvas></div>
+
+  <section class="overlay" id="overlayTitle" aria-label="Start screen">
+    <div class="overlayCard">
+      <h2>SECOND <span class="accent">LOOK</span></h2>
+      <p class="sub">Two pictures. One is lying. Find every change before the clock wins.</p>
+      <div class="howSteps">
+        <div class="howStep"><b>1 · STUDY BOTH</b>Two near-identical scenes sit side by side. One has been quietly tampered with.</div>
+        <div class="howStep"><b>2 · CLICK THE CHANGES</b>Tap anything that differs. It rings on both pictures, pays points and feeds your streak.</div>
+        <div class="howStep"><b>3 · BEAT THE CLOCK</b>Wrong taps cost time. Hints ring a hiding spot softly — at a price. Clear all six scenes.</div>
+      </div>
+      <div id="sceneMap" aria-label="Jump to a scene"></div>
+      <div class="buttonRow">
+        <button class="bigButton" id="startBtn">START THE HUNT</button>
+      </div>
+      <p class="overlaySmall" id="bestText">Best hunt so far: 0 points</p>
+    </div>
+  </section>
+
+  <section class="overlay" id="overlayPause" hidden aria-label="Paused">
+    <div class="overlayCard">
+      <h2>PAUSED</h2>
+      <p class="sub">The clock is holding its breath.</p>
+      <div class="buttonRow">
+        <button class="bigButton" id="resumeBtn">RESUME</button>
+        <button class="ghostButton" id="restartPauseBtn">RESTART SCENE</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="overlay" id="overlayComplete" hidden aria-label="Scene complete">
+    <div class="overlayCard">
+      <h2>SCENE <span class="accent">SOLVED!</span></h2>
+      <div id="completeStars">&#9733;&#9733;&#9733;</div>
+      <p id="completeBreakdown"></p>
+      <div class="buttonRow">
+        <button class="bigButton" id="nextBtn">NEXT SCENE &#8594;</button>
+        <button class="ghostButton" id="replayBtn">REPLAY FOR STARS</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="overlay" id="overlayTimeup" hidden aria-label="Time up">
+    <div class="overlayCard">
+      <h2>TIME&#8217;S <span class="accent">UP!</span></h2>
+      <p class="sub" id="timeupText">The twin keeps its secrets — this time.</p>
+      <div class="buttonRow">
+        <button class="bigButton" id="retryBtn">TRY THE SCENE AGAIN</button>
+      </div>
+      <p class="overlaySmall">&#8722;150 points for the overtime. The banked scenes stay banked.</p>
+    </div>
+  </section>
+
+  <section class="overlay" id="overlayEnd" hidden aria-label="Hunt complete">
+    <div class="overlayCard">
+      <h2>HUNT <span class="accent">COMPLETE!</span></h2>
+      <p class="sub">Every twin unmasked, every scene solved.</p>
+      <span id="endRank">Eagle Eye</span>
+      <p id="endBreakdown"></p>
+      <div class="buttonRow">
+        <button class="bigButton" id="againBtn">PLAY AGAIN</button>
+      </div>
+      <p class="overlaySmall" id="endBestText"></p>
+    </div>
+  </section>
+</main>
+
+<footer id="controls">
+  <button class="ctlButton" id="hintBtn">HINT <span class="countBadge" id="hintCount">3</span></button>
+  <button class="ctlButton" id="lensBtn" aria-pressed="false">LENS</button>
+  <button class="ctlButton" id="pauseBtn">&#10073;&#10073; PAUSE</button>
+  <button class="ctlButton" id="restartBtn">&#8635; RESTART</button>
+  <button class="ctlButton" id="soundBtn" aria-pressed="false">SOUND ON</button>
+  <span id="shortcutHints"><b>H</b> hint &middot; <b>L</b> lens &middot; <b>P</b> pause &middot; <b>R</b> restart &middot; <b>M</b> mute</span>
+</footer>
+
+<div id="toast" role="status"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
