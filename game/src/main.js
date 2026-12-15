@@ -163,6 +163,30 @@ function syncOverlays() {
   }
 }
 
+/** Seconds a streak may idle between finds before it cools back to zero. */
+const STREAK_WINDOW_SECONDS = 12;
+let lastFindSceneTime = 0;
+let streakSceneIndex = -1;
+
+/**
+ * Chain-or-lose streak: a find feeds the next only if it lands inside the
+ * window, so racking up a streak means hunting briskly, not just eventually.
+ * Checked on every HUD sync; cooling announces itself once, then disarms.
+ */
+function coolStaleStreak() {
+  if (state.sceneIndex !== streakSceneIndex) {
+    streakSceneIndex = state.sceneIndex;
+    lastFindSceneTime = state.sceneTime;
+  }
+  if (state.screen !== SCREEN_PLAY || state.streak < 2) return;
+  if (state.sceneTime - lastFindSceneTime > STREAK_WINDOW_SECONDS) {
+    state.streak = 0;
+    sound.playAlready();
+    showToast(`Streak cooled — chain finds within ${STREAK_WINDOW_SECONDS} seconds to keep the bonus`);
+    announce('Streak cooled. Find differences quickly in a row to rebuild it.');
+  }
+}
+
 /** Push the hunt state into every HUD readout. */
 function syncHud() {
   const signature = `${state.sceneIndex}|${state.foundCount}|${state.scene.differences.length}|${state.foundOrder.map((d) => d.id).join(',')}`;
@@ -170,6 +194,7 @@ function syncHud() {
     lastHudSignature = signature;
     syncSceneParts();
   }
+  coolStaleStreak();
   syncPipsAndChips();
   els.remainingCount.textContent = String(state.remaining);
   els.scoreText.textContent = String(state.totalScore);
@@ -208,6 +233,7 @@ function handlePick(panel, x, y) {
   sound.ensure();
   const outcome = state.pick(x, y, panel);
   if (outcome.result === 'found') {
+    lastFindSceneTime = state.sceneTime;
     sound.playFind(outcome.streak);
     const streakNote = outcome.streak >= 2 ? ` streak x${outcome.streak}!` : '!';
     showToast(`Found — ${outcome.difference.label}  +${outcome.points}${streakNote}`);
@@ -231,7 +257,12 @@ function handleHint() {
     return;
   }
   sound.playHint();
-  showToast(`Hint: something near here changed (\u221260)`);
+  const width = els.canvasLeft.width || 640;
+  const height = els.canvasLeft.height || 480;
+  const row = target.y < height / 3 ? 'upper' : target.y > (2 * height) / 3 ? 'lower' : 'middle';
+  const col = target.x < width / 3 ? 'left' : target.x > (2 * width) / 3 ? 'right' : 'centre';
+  const sector = row === 'middle' && col === 'centre' ? 'centre of the picture' : `${row}-${col} of the picture`;
+  showToast(`Hint (\u221260): a change hides in the ${sector} — search the golden halo's neighbourhood`);
 }
 
 function togglePause() {
@@ -312,11 +343,168 @@ for (let i = 0; i < SCENES.length; i += 1) {
   els.sceneMap.appendChild(chip);
 }
 
+// ---- keyboard cursor: hunt by keyboard alone, not only by mouse ----
+// Arrows/WASD aim a dashed gold ring on one picture (the renderer's existing
+// mirrored ring answers on the other), Shift creeps in fine steps, Tab swaps
+// the picture being aimed at, and Enter/Space picks. A pointermove hands
+// control straight back to the mouse. The gold dash keeps this cursor
+// visually distinct from the solid coral rings that mark a found change.
+let keyboardCursor = { panel: 'left', x: 320, y: 240, active: false };
+let keyboardCursorEl = null;
+
+function panelSize() {
+  return { width: els.canvasLeft.width || 640, height: els.canvasLeft.height || 480 };
+}
+
+/** Build the keyboard ring once: dashed gold border, coral centre dot. */
+function ensureKeyboardCursorEl() {
+  if (keyboardCursorEl) return keyboardCursorEl;
+  const el = document.createElement('div');
+  el.id = 'keyboardCursor';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText =
+    'position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;' +
+    'border:3px dashed #ffc94d;border-radius:50%;pointer-events:none;z-index:6;' +
+    'box-shadow:0 2px 10px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(43,33,53,0.55);';
+  const dot = document.createElement('span');
+  dot.style.cssText =
+    'position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;' +
+    'border-radius:50%;background:#ff5d73;border:2px solid #fff6e9;';
+  el.appendChild(dot);
+  el.hidden = true;
+  keyboardCursorEl = el;
+  return el;
+}
+
+/** Park the ring over the aimed picture (or hide it away from play). */
+function syncKeyboardCursorEl() {
+  const el = ensureKeyboardCursorEl();
+  if (!keyboardCursor.active || state.screen !== SCREEN_PLAY) {
+    el.hidden = true;
+    return;
+  }
+  const canvas = keyboardCursor.panel === 'left' ? els.canvasLeft : els.canvasRight;
+  const wrap = canvas.closest('.canvasWrap');
+  if (wrap) wrap.appendChild(el);
+  const { width, height } = panelSize();
+  el.hidden = false;
+  el.style.left = `${(keyboardCursor.x / width) * 100}%`;
+  el.style.top = `${(keyboardCursor.y / height) * 100}%`;
+}
+
+function noteKeyboardShortcuts() {
+  const hints = document.getElementById('shortcutHints');
+  if (hints && !hints.dataset.keyboardAim) {
+    hints.dataset.keyboardAim = '1';
+    hints.innerHTML =
+      '<b>Arrows/WASD</b> aim &middot; <b>Shift</b> creep &middot; <b>Tab</b> picture &middot; <b>Enter</b> pick &middot; ' +
+      '<b>H</b> hint &middot; <b>L</b> lens &middot; <b>P</b> pause &middot; <b>R</b> restart &middot; <b>M</b> mute';
+  }
+}
+
+/** Place the keyboard ring, clamped inside the panel, and mirror the hover. */
+function setKeyboardCursor(panel, x, y, announceActivation = false) {
+  const { width, height } = panelSize();
+  const wasActive = keyboardCursor.active;
+  keyboardCursor.panel = panel === 'right' ? 'right' : 'left';
+  keyboardCursor.x = Math.max(0, Math.min(width, x));
+  keyboardCursor.y = Math.max(0, Math.min(height, y));
+  keyboardCursor.active = true;
+  hover = { panel: keyboardCursor.panel, x: keyboardCursor.x, y: keyboardCursor.y };
+  syncKeyboardCursorEl();
+  noteKeyboardShortcuts();
+  if (announceActivation && !wasActive) {
+    showToast('Keyboard cursor on — arrows aim, Shift creeps, Tab swaps picture, Enter picks');
+  }
+}
+
+function moveKeyboardCursor(dx, dy) {
+  setKeyboardCursor(keyboardCursor.panel, keyboardCursor.x + dx, keyboardCursor.y + dy, true);
+}
+
+function switchKeyboardPanel() {
+  const next = keyboardCursor.panel === 'left' ? 'right' : 'left';
+  setKeyboardCursor(next, keyboardCursor.x, keyboardCursor.y, true);
+  showToast(`Keyboard cursor on the ${next === 'left' ? 'Original' : 'Twin'} — Enter picks here`);
+}
+
+/** Give the mouse back: a pointermove retires the keyboard ring. */
+function deactivateKeyboardCursor() {
+  keyboardCursor.active = false;
+  if (keyboardCursorEl) keyboardCursorEl.hidden = true;
+}
+
+/**
+ * Screenshot staging aid: park the ring where it reads in a shot without
+ * betraying an unfound change — the grid point with the most clearance from
+ * every still-hidden difference, biased toward the upper-left of the scene.
+ */
+function placeKeyboardCursorForShot() {
+  if (state.screen !== SCREEN_PLAY) return;
+  const { width, height } = panelSize();
+  const hidden = state.scene.differences.filter((d) => !state.found.has(d.id));
+  let best = null;
+  let bestScore = -Infinity;
+  for (let x = 70; x <= width - 70; x += 35) {
+    for (let y = 70; y <= height - 70; y += 35) {
+      let clearance = Infinity;
+      for (const d of hidden) clearance = Math.min(clearance, Math.hypot(x - d.x, y - d.y) - d.r);
+      const score = Math.min(clearance, 140) - 0.25 * Math.hypot(x - 180, y - 170);
+      if (score > bestScore) { bestScore = score; best = { x, y }; }
+    }
+  }
+  if (best) setKeyboardCursor('left', best.x, best.y);
+}
+
+/** Arrow/WASD aiming, Tab panel swap, Enter/Space picking — play screen only. */
+function attachKeyboardCursorKeys() {
+  window.addEventListener('keydown', (ev) => {
+    if (state.screen !== SCREEN_PLAY) return;
+    const key = ev.key;
+    const lower = key.toLowerCase();
+    const isAimKey = key.startsWith('Arrow') || ['w', 'a', 's', 'd'].includes(lower);
+    if (isAimKey) {
+      ev.preventDefault();
+      const step = ev.shiftKey ? 6 : 18;
+      if (!keyboardCursor.active) {
+        const { width, height } = panelSize();
+        setKeyboardCursor(keyboardCursor.panel, width / 2, height / 2, true);
+      }
+      let dx = 0;
+      let dy = 0;
+      if (key === 'ArrowUp' || lower === 'w') dy = -step;
+      else if (key === 'ArrowDown' || lower === 's') dy = step;
+      else if (key === 'ArrowLeft' || lower === 'a') dx = -step;
+      else if (key === 'ArrowRight' || lower === 'd') dx = step;
+      moveKeyboardCursor(dx, dy);
+      return;
+    }
+    if (key === 'Tab') {
+      ev.preventDefault();
+      if (!keyboardCursor.active) {
+        const { width, height } = panelSize();
+        setKeyboardCursor(keyboardCursor.panel, width / 2, height / 2, true);
+      } else {
+        switchKeyboardPanel();
+      }
+      return;
+    }
+    if ((key === 'Enter' || key === ' ') && keyboardCursor.active) {
+      ev.preventDefault();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      handlePick(keyboardCursor.panel, keyboardCursor.x, keyboardCursor.y);
+    }
+  });
+}
+
 attachPanelInput({
   leftCanvas: els.canvasLeft,
   rightCanvas: els.canvasRight,
   onPick: handlePick,
-  onHover: (point) => { hover = point; },
+  onHover: (point) => {
+    hover = point;
+    if (point) deactivateKeyboardCursor();
+  },
   lensEl: els.lens,
   lensCanvas: els.lensCanvas,
   lensCtx,
@@ -336,6 +524,7 @@ attachKeyboard({
     return confirmAction();
   },
 });
+attachKeyboardCursorKeys();
 
 // ---- screenshot staging (?shot=cover|dest|market|complete) ----
 const params = new URLSearchParams(window.location.search);
@@ -344,6 +533,7 @@ if (shot) {
   const sceneParam = Number(params.get('scene'));
   if (Number.isInteger(sceneParam) && params.get('scene') !== null) state.resetScene(sceneParam);
   stageShot(state, shot);
+  placeKeyboardCursorForShot();
   lastHudSignature = '';
 }
 
@@ -359,6 +549,7 @@ function frame(now) {
     lastScreen = state.screen;
   }
   drawBothPanels(leftCtx, rightCtx, state, hover, now / 1000);
+  syncKeyboardCursorEl();
   syncOverlays();
   syncHud();
   requestAnimationFrame(frame);
@@ -367,5 +558,5 @@ function frame(now) {
 syncSceneParts();
 syncOverlays();
 syncHud();
-announce('Second Look. Two pictures side by side. Press Start the Hunt to begin.');
+announce('Second Look. Two pictures side by side. Click a change, or aim with the arrow keys and press Enter.');
 requestAnimationFrame(frame);

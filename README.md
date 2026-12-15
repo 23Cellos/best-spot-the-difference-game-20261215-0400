@@ -1,4 +1,12 @@
+[![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/23Cellos/best-spot-the-difference-game-20261215-0400/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+
+[![make.fun](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+
+[![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/23Cellos/best-spot-the-difference-game-20261215-0400/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+
 ![make.fun](https://make.fun/badge/best-spot-the-difference-game-20261215-0400)
+
+Compete in this bounty at [make.fun](https://make.fun/c/best-spot-the-difference-game-20261215-0400).
 
 # SECOND LOOK — the twin-picture detective hunt
 
@@ -15,19 +23,25 @@ of the game mid-hunt (`01-cover.jpg` is the cover); `shots.json` lists the
 ## How to play
 
 - **Click a difference** on either picture. It rings on both, pays points,
-  and feeds your streak — finds in a row are worth more.
+  and feeds your streak — finds in a row are worth more, as long as each
+  lands within 12 seconds of the last: idle too long and the streak cools.
 - **Wrong taps cost 4 seconds** and break your streak. Tapping an
   already-ringed change just knocks politely.
 - **Timer pressure:** the clock bar drains as you play; running out sends
   you back to retry the scene (−150). Unused seconds become a time bonus.
 - **Hints (H):** three per scene. A golden halo rings the neighbourhood of
-  one hidden change for a few seconds, at a price of 60 points — the exact
-  spot is still yours to find.
+  one hidden change for a few seconds, at a price of 60 points, and the
+  message names its sector (upper/lower, left/centre/right) — search that
+  neighbourhood; the exact spot is still yours to find.
 - **Lens (L):** a magnifier follows the mouse over either picture, and a
   dashed ring on the opposite picture mirrors where you are pointing.
 - **Stars:** finish a scene cleanly for three stars; mistakes and hints
   cost them. Honours after the sixth scene run from *Warming Up* to
   *Eagle Eye*.
+- **Keyboard hunt:** arrow keys or `W`/`A`/`S`/`D` aim a dashed gold cursor
+  (its mirror ring answers on the other picture), `Shift` creeps in fine
+  steps, `Tab` swaps the picture being aimed at, and `Enter`/`Space` picks.
+  Moving the mouse hands control straight back to the pointer.
 - **Keyboard:** `H` hint · `L` lens · `P`/`Esc` pause · `R` restart ·
   `M` sound · `Enter`/`Space` confirms menus. Sound is synthesised live
   with WebAudio — there are no audio files.
